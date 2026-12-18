@@ -1,0 +1,6 @@
+{
+  "name": "A Journey of Two Souls",
+  "description": "A personal digital memory book and birthday gift for Anna — a story of memories, conversations, emotions, and unforgettable moments from strangers to something irreplaceable.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

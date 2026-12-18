@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-hand: "Caveat", cursive;
+
+  --color-cream: #FBF7F2;
+  --color-beige: #F4ECE4;
+  --color-paper: #FDFBF8;
+  --color-linen: #EBE0D6;
+  --color-blush: #F3E4E6;
+  --color-rose: #A66A72;
+  --color-rose-dark: #875058;
+  --color-lavender: #ECE7F1;
+  --color-lavender-ink: #6D5B7B;
+  --color-gold: #B08B4F;
+  --color-gold-soft: #DFCFAF;
+  --color-ink: #2E2320;
+  --color-cocoa: #66554F;
+  --color-muted: #84726B;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 2px;
+  }
+}
+
+.paper-grain {
+  background-image:
+    radial-gradient(rgba(176, 139, 79, 0.045) 1px, transparent 0),
+    radial-gradient(rgba(166, 106, 114, 0.03) 1px, transparent 0);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.stationery-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 35px,
+    rgba(198, 178, 162, 0.34) 36px
+  );
+  background-position: 0 8px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes gentleFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flameFlicker {
+  0%, 100% {
+    transform: scaleY(1) scaleX(1) rotate(-1deg);
+    opacity: 0.96;
+  }
+  35% {
+    transform: scaleY(1.07) scaleX(0.95) rotate(1.5deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleY(0.94) scaleX(1.04) rotate(-0.8deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes haloPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.08);
+  }
+}
+
+.animate-fade-up {
+  animation: gentleFadeUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-flame {
+  transform-origin: bottom center;
+  animation: flameFlicker 1.9s ease-in-out infinite;
+}
+
+.animate-halo {
+  transform-origin: center;
+  animation: haloPulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-flame,
+  .animate-halo {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
