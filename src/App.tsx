@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { INITIAL_BOOK_DATA } from './data/initialMemories';
 import { BookData, FinalLetterData, MemoryChapter, SpecialEmotionalMessage } from './types/memory';
+import { getMediaBlob, saveMediaBlob } from './lib/mediaStore';
 import { sortAndIndexMemories } from './lib/sortMemories';
 import { TopNav } from './components/TopNav';
 import { WelcomeSection } from './components/WelcomeSection';
@@ -220,27 +221,153 @@ export default function App() {
     setToast('Your letter has been saved.');
   };
 
-  const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
+  // Auto-load bundled book-data.json when visitors open the published site
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const res = await fetch('./book-data.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('json')) return;
+        const parsed = (await res.json()) as BookData & {
+          embeddedMedia?: Record<string, { dataUrl: string; mimeType: string }>;
+        };
+        if (!active || !parsed || !Array.isArray(parsed.memories)) return;
+
+        // Only apply bundled file if visitor has no local copy or bundled copy is newer
+        const localRaw = window.localStorage.getItem(STORAGE_KEY);
+        if (localRaw) {
+          try {
+            const localParsed = JSON.parse(localRaw) as BookData;
+            if (
+              localParsed?.lastUpdated &&
+              parsed.lastUpdated &&
+              localParsed.lastUpdated >= parsed.lastUpdated
+            ) {
+              return;
+            }
+          } catch {
+            // Proceed to load bundled copy if local JSON is unreadable
+          }
+        }
+
+        if (parsed.embeddedMedia && typeof parsed.embeddedMedia === 'object') {
+          for (const [key, entry] of Object.entries(parsed.embeddedMedia)) {
+            if (!entry?.dataUrl?.startsWith('data:')) continue;
+            try {
+              const blobRes = await fetch(entry.dataUrl);
+              const blob = await blobRes.blob();
+              await saveMediaBlob(key, blob);
+            } catch {
+              // Skip unreadable media item
+            }
+          }
+        }
+        const { embeddedMedia: _ignored, ...cleanBook } = parsed;
+        if (active) setBook(cleanBook);
+      } catch {
+        // No bundled book-data.json present; keep initial chapters
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const blobToDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+
+  const handleExportJson = async () => {
+    setToast('Preparing full backup with photos...');
+    const embeddedMedia: Record<string, { dataUrl: string; mimeType: string }> = {};
+
+    for (const mem of book.memories) {
+      for (const item of mem.media) {
+        if (!item.storageKey) continue;
+        try {
+          const blob = await getMediaBlob(item.storageKey);
+          if (blob) {
+            const dataUrl = await blobToDataUrl(blob);
+            embeddedMedia[item.storageKey] = {
+              dataUrl,
+              mimeType: blob.type || item.mimeType || 'application/octet-stream'
+            };
+          }
+        } catch {
+          // Skip missing blob safely
+        }
+      }
+    }
+
+    // Also include optional custom background audio if present
+    try {
+      const audioBlob = await getMediaBlob('custom_bg_audio_track');
+      if (audioBlob) {
+        const dataUrl = await blobToDataUrl(audioBlob);
+        embeddedMedia['custom_bg_audio_track'] = {
+          dataUrl,
+          mimeType: audioBlob.type || 'audio/mpeg'
+        };
+      }
+    } catch {
+      // Ignore missing audio
+    }
+
+    const payload = {
+      ...book,
+      embeddedMedia
+    };
+
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'a-journey-of-two-souls-backup.json';
+    a.download = 'book-data.json';
     a.click();
     URL.revokeObjectURL(url);
-    setToast('Backup downloaded.');
+    const mediaCount = Object.keys(embeddedMedia).length;
+    setToast(
+      mediaCount > 0
+        ? `Backup saved with ${mediaCount} media file(s)!`
+        : 'Backup downloaded (book-data.json).'
+    );
   };
 
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as BookData;
+      const parsed = JSON.parse(text) as BookData & {
+        embeddedMedia?: Record<string, { dataUrl: string; mimeType: string }>;
+      };
       if (!parsed || !Array.isArray(parsed.memories)) {
         setToast('Could not read that backup file.');
         return;
       }
-      setBook(parsed);
-      setToast('Memory book backup restored.');
+
+      if (parsed.embeddedMedia && typeof parsed.embeddedMedia === 'object') {
+        for (const [key, entry] of Object.entries(parsed.embeddedMedia)) {
+          if (!entry?.dataUrl?.startsWith('data:')) continue;
+          try {
+            const blobRes = await fetch(entry.dataUrl);
+            const blob = await blobRes.blob();
+            await saveMediaBlob(key, blob);
+          } catch {
+            // Skip unreadable media item
+          }
+        }
+      }
+
+      const { embeddedMedia: _ignored, ...cleanBook } = parsed;
+      setBook(cleanBook);
+      setToast('Full memory book backup restored!');
     } catch {
       setToast('Invalid JSON backup file.');
     }

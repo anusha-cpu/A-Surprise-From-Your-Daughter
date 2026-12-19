@@ -136,6 +136,61 @@ export function PrivateFolderSection({ onNotify }: PrivateFolderSectionProps) {
     };
   }, []);
 
+  // Auto-load bundled encrypted private-vault.json on live site if no local vault exists
+  useEffect(() => {
+    if (vault) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('./private-vault.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('json')) return;
+        const parsed = (await res.json()) as ExportedEncryptedBundle;
+        if (
+          !active ||
+          !parsed ||
+          parsed.format !== 'journey-two-souls-encrypted-vault' ||
+          !parsed.meta ||
+          !Array.isArray(parsed.items)
+        ) {
+          return;
+        }
+        const nextItems: EncryptedVaultItem[] = [];
+        for (const entry of parsed.items) {
+          if (!entry.id || !entry.metaCipher || !entry.imageCipher?.iv || !entry.imageCipher?.data) {
+            continue;
+          }
+          const blobStorageKey = `${BLOB_PREFIX}${entry.id}`;
+          await saveMediaBlob(
+            blobStorageKey,
+            new Blob([JSON.stringify(entry.imageCipher)], { type: 'application/json' })
+          );
+          nextItems.push({
+            id: entry.id,
+            mimeType: isAllowedImageMime(entry.mimeType) ? entry.mimeType : 'image/jpeg',
+            addedAt: entry.addedAt || new Date().toISOString(),
+            metaCipher: entry.metaCipher,
+            blobStorageKey
+          });
+        }
+        const nextRecord: VaultStoreRecord = {
+          meta: parsed.meta,
+          items: nextItems
+        };
+        if (active) {
+          saveVaultRecord(nextRecord);
+          setVault(nextRecord);
+        }
+      } catch {
+        // No bundled private-vault.json present
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [vault]);
+
   // Clean up modal preview URL
   useEffect(() => {
     return () => {
@@ -484,7 +539,7 @@ export function PrivateFolderSection({ onNotify }: PrivateFolderSectionProps) {
       const url = URL.createObjectURL(fileBlob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'private-keepsake-folder.locked.json';
+      a.download = 'private-vault.json';
       a.click();
       URL.revokeObjectURL(url);
       onNotify('Encrypted folder backup downloaded.');
