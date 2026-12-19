@@ -8,6 +8,7 @@ import { useMediaObjectUrl } from './MediaFrame';
 interface ChapterEditorModalProps {
   chapter: IndexedMemoryChapter;
   onSave: (updated: MemoryChapter) => void;
+  onDelete?: (id: string) => void;
   onClose: () => void;
 }
 
@@ -61,6 +62,7 @@ function EditorMediaThumb({
 export function ChapterEditorModal({
   chapter,
   onSave,
+  onDelete,
   onClose
 }: ChapterEditorModalProps) {
   const [draft, setDraft] = useState<MemoryChapter>({
@@ -71,6 +73,7 @@ export function ChapterEditorModal({
   });
   const [storyText, setStoryText] = useState(chapter.story.join('\n\n'));
   const [uploading, setUploading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -427,20 +430,63 @@ export function ChapterEditorModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#EAE0D8] bg-[#FBF7F2] px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-[#D9C7BC] px-5 py-2 text-xs font-medium text-[#66554F] hover:text-[#2E2320]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#A66A72] px-6 py-2 text-xs font-medium text-[#FDFBF8] hover:bg-[#875058]"
-          >
-            <Check className="h-3.5 w-3.5" /> Save chapter
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAE0D8] bg-[#FBF7F2] px-6 py-4">
+          {onDelete ? (
+            confirmDelete ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    for (const item of draft.media) {
+                      try {
+                        await deleteMediaBlob(item.storageKey);
+                      } catch {
+                        // Ignore cleanup errors
+                      }
+                    }
+                    onDelete(chapter.id);
+                  }}
+                  className="rounded-full bg-[#9E3A47] px-4 py-2 text-xs font-medium text-white hover:bg-[#842D39]"
+                >
+                  Confirm delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="text-xs text-[#66554F] hover:text-[#2E2320]"
+                >
+                  Keep
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8D786E] hover:text-[#9E3A47] transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete chapter
+              </button>
+            )
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-[#D9C7BC] px-5 py-2 text-xs font-medium text-[#66554F] hover:text-[#2E2320]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#A66A72] px-6 py-2 text-xs font-medium text-[#FDFBF8] hover:bg-[#875058]"
+            >
+              <Check className="h-3.5 w-3.5" /> Save chapter
+            </button>
+          </div>
         </div>
       </form>
     </div>

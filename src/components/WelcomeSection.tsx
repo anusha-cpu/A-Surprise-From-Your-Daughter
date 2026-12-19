@@ -43,7 +43,7 @@ export function WelcomeSection({
 
       <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center text-center animate-fade-up">
         <p className="font-hand text-2xl sm:text-3xl text-[#A66A72] mb-4">
-          Happy Birthday, Anna
+          Happy 33rd Birthday, Anna
         </p>
 
         {/* Fine gold ornament */}
@@ -85,7 +85,7 @@ export function WelcomeSection({
         </div>
 
         <p className="mt-12 text-xs text-[#8A7770] tracking-wide">
-          A Personal Digital Memory Book · 33 Chapters · Addressed to You
+          A Personal Digital Memory Book · 33 Memories for Your 33rd Birthday
         </p>
       </div>
     </section>

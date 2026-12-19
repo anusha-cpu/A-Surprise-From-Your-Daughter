@@ -16,6 +16,7 @@ import { MemoriesSection } from './components/MemoriesSection';
 import { SpecialConversationsSection } from './components/SpecialConversationsSection';
 import { TimelineSection } from './components/TimelineSection';
 import { EmotionalMessageSection } from './components/EmotionalMessageSection';
+import { PrivateFolderSection } from './components/PrivateFolderSection';
 import { FinalLetterSection } from './components/FinalLetterSection';
 import { ChapterReaderModal } from './components/ChapterReaderModal';
 import { ChapterEditorModal } from './components/ChapterEditorModal';
@@ -23,6 +24,51 @@ import { AudioControl } from './components/AudioControl';
 import { EditToolbar } from './components/EditToolbar';
 
 const STORAGE_KEY = 'journey_two_souls_book_v1';
+const VISIBLE_CHAPTER_COUNT = 32;
+const LOCKED_CHAPTER_COUNT = 1;
+const TOTAL_MEMORY_COUNT = VISIBLE_CHAPTER_COUNT + LOCKED_CHAPTER_COUNT; // 33 memories for 33rd birthday
+
+function syncVisibleSlotCount(memories: MemoryChapter[], targetVisible: number): MemoryChapter[] {
+  if (memories.length === targetVisible) return memories;
+  if (memories.length > targetVisible) {
+    const filled = memories.filter((m) => m.isFilled);
+    const empty = memories.filter((m) => !m.isFilled);
+    const emptySlotsNeeded = Math.max(0, targetVisible - filled.length);
+    return [...filled, ...empty.slice(0, emptySlotsNeeded)];
+  }
+  // Add open empty slots without modifying any existing saved memory
+  const tints: Array<'rose' | 'beige' | 'lavender' | 'blush'> = ['beige', 'lavender', 'blush', 'rose'];
+  const existingIds = new Set(memories.map((m) => m.id));
+  const added: MemoryChapter[] = [];
+  let slotNum = memories.length + 1;
+  while (memories.length + added.length < targetVisible) {
+    let candidateId = `slot-${String(slotNum).padStart(2, '0')}`;
+    while (existingIds.has(candidateId)) {
+      slotNum += 1;
+      candidateId = `slot-${String(slotNum).padStart(2, '0')}`;
+    }
+    existingIds.add(candidateId);
+    added.push({
+      id: candidateId,
+      pdfPage: '',
+      pdfNote: '',
+      title: '',
+      dateSort: '',
+      dateLabel: 'Date to be added',
+      dateStatus: 'unassigned',
+      story: [],
+      conversations: [],
+      feelings: '',
+      closingNote: '',
+      authorNote: 'This chapter is waiting for your memory. Open Edit Book to write the title, date, story, dialogue, and attach photos or videos from your PDF.',
+      media: [],
+      isFilled: false,
+      bookplateTint: tints[(slotNum - 1) % tints.length]
+    });
+    slotNum += 1;
+  }
+  return [...memories, ...added];
+}
 
 function loadBookData(): BookData {
   try {
@@ -30,7 +76,27 @@ function loadBookData(): BookData {
     if (!raw) return INITIAL_BOOK_DATA;
     const parsed = JSON.parse(raw) as BookData;
     if (!parsed || !Array.isArray(parsed.memories)) return INITIAL_BOOK_DATA;
-    return parsed;
+    const syncedMemories =
+      parsed.version >= 2
+        ? parsed.memories
+        : syncVisibleSlotCount(parsed.memories, VISIBLE_CHAPTER_COUNT);
+    const updatedBirthday =
+      parsed.birthday && parsed.birthday.eyebrow === 'Happy Birthday, Anna'
+        ? {
+            ...parsed.birthday,
+            eyebrow: 'Happy 33rd Birthday, Anna',
+            heading:
+              parsed.birthday.heading === 'To you, on your birthday'
+                ? 'To you, on your 33rd birthday'
+                : parsed.birthday.heading
+          }
+        : parsed.birthday;
+    return {
+      ...parsed,
+      totalTargetChapters: TOTAL_MEMORY_COUNT,
+      birthday: updatedBirthday,
+      memories: syncedMemories
+    };
   } catch {
     return INITIAL_BOOK_DATA;
   }
@@ -116,11 +182,24 @@ export default function App() {
   const handleSaveChapter = (updated: MemoryChapter) => {
     setBook((prev) => ({
       ...prev,
+      version: Math.max(prev.version || 1, 2),
       memories: prev.memories.map((m) => (m.id === updated.id ? updated : m)),
       lastUpdated: new Date().toISOString()
     }));
     setEditingChapterId(null);
     setToast('Chapter saved and ordered chronologically.');
+  };
+
+  const handleDeleteChapter = (chapterId: string) => {
+    setBook((prev) => ({
+      ...prev,
+      version: 2,
+      memories: prev.memories.filter((m) => m.id !== chapterId),
+      lastUpdated: new Date().toISOString()
+    }));
+    if (activeChapterId === chapterId) setActiveChapterId(null);
+    setEditingChapterId(null);
+    setToast('Chapter deleted and numbering updated.');
   };
 
   const handleSaveMessage = (updated: SpecialEmotionalMessage) => {
@@ -200,16 +279,21 @@ export default function App() {
 
         <JourneyOverview
           filledCount={filledCount}
-          totalCount={indexedChapters.length}
+          visibleCount={indexedChapters.length}
+          lockedCount={LOCKED_CHAPTER_COUNT}
+          totalCount={TOTAL_MEMORY_COUNT}
           mappedPdfCount={mappedPdfCount}
           onJumpTimeline={() => scrollTo('timeline')}
         />
 
         <MemoriesSection
           chapters={indexedChapters}
+          lockedCount={LOCKED_CHAPTER_COUNT}
+          totalCount={TOTAL_MEMORY_COUNT}
           editMode={editMode}
           onOpenChapter={(id) => setActiveChapterId(id)}
           onEditChapter={(id) => setEditingChapterId(id)}
+          onOpenPrivateFolder={() => scrollTo('private-folder')}
         />
 
         <SpecialConversationsSection
@@ -219,9 +303,12 @@ export default function App() {
 
         <TimelineSection
           chapters={indexedChapters}
+          lockedCount={LOCKED_CHAPTER_COUNT}
+          totalCount={TOTAL_MEMORY_COUNT}
           editMode={editMode}
           onOpenChapter={(id) => setActiveChapterId(id)}
           onEditChapter={(id) => setEditingChapterId(id)}
+          onOpenPrivateFolder={() => scrollTo('private-folder')}
         />
 
         <EmotionalMessageSection
@@ -229,6 +316,8 @@ export default function App() {
           editMode={editMode}
           onSave={handleSaveMessage}
         />
+
+        <PrivateFolderSection onNotify={(msg) => setToast(msg)} />
 
         <FinalLetterSection
           letter={book.finalLetter}
@@ -242,6 +331,31 @@ export default function App() {
         <p className="mt-1.5 font-serif italic text-sm text-[#66554F]">
           “From Strangers to My Last 7 Minutes Priority”
         </p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#66554F]">
+          <button
+            type="button"
+            onClick={() => scrollTo('memories')}
+            className="hover:text-[#A66A72] transition-colors"
+          >
+            Our 33 Memories
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => scrollTo('private-folder')}
+            className="hover:text-[#A66A72] transition-colors"
+          >
+            Private Keepsake Folder
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => scrollTo('letter')}
+            className="hover:text-[#A66A72] transition-colors"
+          >
+            A Letter to You
+          </button>
+        </div>
         <p className="mt-5 text-xs text-[#84726B]">
           A personal birthday gift memory book made for Anna.
         </p>
@@ -291,6 +405,7 @@ export default function App() {
         <ChapterEditorModal
           chapter={editingChapter}
           onSave={handleSaveChapter}
+          onDelete={handleDeleteChapter}
           onClose={() => setEditingChapterId(null)}
         />
       )}

@@ -1,6 +1,7 @@
 import { BookData, MemoryChapter } from '../types/memory';
 
 const TOTAL_CHAPTERS = 33;
+const VISIBLE_CHAPTERS = 32;
 
 const initialFilledMemories: MemoryChapter[] = [
   {
@@ -332,17 +333,17 @@ export const INITIAL_BOOK_DATA: BookData = {
     'A journey that began when we were strangers, preserved through little moments, unexpected conversations, misunderstandings, happiness, and memories that I never want to forget.',
   totalTargetChapters: TOTAL_CHAPTERS,
   birthday: {
-    eyebrow: 'Happy Birthday, Anna',
-    heading: 'To you, on your birthday',
+    eyebrow: 'Happy 33rd Birthday, Anna',
+    heading: 'To you, on your 33rd birthday',
     greetingLine: 'Wishing you warmth, peace, and every quiet happiness your heart deserves.',
     paragraphs: [
       'We did not begin as childhood friends or grow up knowing each other. We began as complete strangers—two separate paths crossing on an ordinary school day.',
       'Yet somehow, through small gestures, unexpected conversations, laughter, misunderstandings, and honest moments, you became someone whose presence and memories matter deeply to me.',
-      'This little book is my birthday gift to you. Not a loud celebration, just every real moment I remember—preserved the way I lived them and addressed straight to you.'
+      'This little book is my birthday gift to you for your 33rd year—33 memories preserved the way I lived them, with 32 open pages here and 1 kept safely in your private folder.'
     ],
     wishLine: 'Make a wish, Anna — and thank you for being part of my story.'
   },
-  memories: [...initialFilledMemories, ...createEmptySlots(initialFilledMemories.length, TOTAL_CHAPTERS)],
+  memories: [...initialFilledMemories, ...createEmptySlots(initialFilledMemories.length, VISIBLE_CHAPTERS)],
   specialMessage: {
     heading: 'What I Truly Want You to Understand',
     subtitle: 'About trust, honesty, misunderstandings, and how I choose to see you',

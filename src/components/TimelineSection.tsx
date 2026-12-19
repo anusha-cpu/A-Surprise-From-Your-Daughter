@@ -1,18 +1,24 @@
-import { Pencil } from 'lucide-react';
+import { Lock, Pencil } from 'lucide-react';
 import { formatChapterNum, getDateStatusLabel, IndexedMemoryChapter } from '../lib/sortMemories';
 
 interface TimelineSectionProps {
   chapters: IndexedMemoryChapter[];
+  lockedCount: number;
+  totalCount: number;
   editMode: boolean;
   onOpenChapter: (id: string) => void;
   onEditChapter: (id: string) => void;
+  onOpenPrivateFolder: () => void;
 }
 
 export function TimelineSection({
   chapters,
+  lockedCount,
+  totalCount,
   editMode,
   onOpenChapter,
-  onEditChapter
+  onEditChapter,
+  onOpenPrivateFolder
 }: TimelineSectionProps) {
   const filled = chapters.filter((c) => c.isFilled);
   const openCount = chapters.length - filled.length;
@@ -29,7 +35,7 @@ export function TimelineSection({
             Our Timeline
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[#66554F]">
-            Chapter number, actual date, and PDF page reference are kept completely separate. Whenever you remember an older memory and change its date, the timeline rearranges itself automatically.
+            Chapter number, actual date, and PDF page reference are kept completely separate. {chapters.length} memories appear openly here and {lockedCount} {lockedCount === 1 ? 'is' : 'are'} sealed in the private folder — {totalCount} memories for your {totalCount}rd birthday.
           </p>
         </div>
 
@@ -109,11 +115,49 @@ export function TimelineSection({
               </li>
             );
           })}
+
+          {/* Locked 2 memories row */}
+          <li>
+            <div
+              onClick={onOpenPrivateFolder}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onOpenPrivateFolder();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              className="group grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 py-5 sm:py-6 sm:items-center cursor-pointer transition-colors hover:bg-[#F5EFF7] -mx-3 px-3 rounded-xl"
+            >
+              <div className="sm:col-span-2 flex items-center gap-2">
+                <span className="font-serif text-xl font-medium text-[#6D5B7B] tabular-nums">
+                  {lockedCount === 1 ? totalCount : `${chapters.length + 1}–${totalCount}`}
+                </span>
+              </div>
+              <div className="sm:col-span-3">
+                <p className="text-sm font-medium text-[#5E4E6B]">Protected</p>
+                <p className="text-xs italic text-[#84726B]">Password required</p>
+              </div>
+              <div className="sm:col-span-5">
+                <p className="font-serif text-xl sm:text-[22px] font-medium text-[#2E2320] group-hover:text-[#6D5B7B] transition-colors">
+                  {lockedCount} Private {lockedCount === 1 ? 'Memory' : 'Memories'}
+                </p>
+                <p className="mt-0.5 text-xs text-[#7A6760]">
+                  Hidden safely inside your Private Keepsake Folder
+                </p>
+              </div>
+              <div className="hidden sm:flex sm:col-span-2 items-center justify-end gap-1.5 text-xs text-[#6D5B7B]">
+                <Lock className="h-3.5 w-3.5" />
+                <span>Locked</span>
+              </div>
+            </div>
+          </li>
         </ol>
 
         {openCount > 0 && (
-          <p className="mt-8 text-center text-xs text-[#84726B]">
-            Plus {openCount} open chapter slots ready to slide into their exact chronological place as you add them.
+          <p className="mt-8 text-center text-xs text-[#84726B] tabular-nums">
+            Plus {openCount} open chapter slots ready to slide into place ({chapters.length} open + {lockedCount} locked = {totalCount} memories total).
           </p>
         )}
       </div>

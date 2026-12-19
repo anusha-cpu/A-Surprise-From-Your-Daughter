@@ -1,22 +1,28 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { Lock, Pencil, Plus, Search } from 'lucide-react';
 import { formatChapterNum, getDateStatusLabel, IndexedMemoryChapter } from '../lib/sortMemories';
 import { MediaFrame } from './MediaFrame';
 
 interface MemoriesSectionProps {
   chapters: IndexedMemoryChapter[];
+  lockedCount: number;
+  totalCount: number;
   editMode: boolean;
   onOpenChapter: (id: string) => void;
   onEditChapter: (id: string) => void;
+  onOpenPrivateFolder: () => void;
 }
 
 type FilterKey = 'written' | 'all' | 'conversations' | 'open';
 
 export function MemoriesSection({
   chapters,
+  lockedCount,
+  totalCount,
   editMode,
   onOpenChapter,
-  onEditChapter
+  onEditChapter,
+  onOpenPrivateFolder
 }: MemoriesSectionProps) {
   const [filter, setFilter] = useState<FilterKey>('written');
   const [query, setQuery] = useState('');
@@ -46,6 +52,8 @@ export function MemoriesSection({
     });
   }, [chapters, filter, query]);
 
+  const showLockedCard = !query.trim() && (filter === 'all' || filter === 'written');
+
   return (
     <section
       id="memories"
@@ -54,12 +62,14 @@ export function MemoriesSection({
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="font-hand text-2xl text-[#A66A72]">A personal digital diary</p>
+            <p className="font-hand text-2xl text-[#A66A72]">
+              {totalCount} memories for your {totalCount}rd birthday
+            </p>
             <h2 className="mt-1 font-serif text-4xl sm:text-5xl font-medium text-[#2E2320]">
-              Our 33 Memories
+              Our {totalCount} Memories
             </h2>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#66554F]">
-              Ordered chronologically by the dates I remember—not by PDF page number. Click any chapter to open it like a page from my diary.
+              {chapters.length} chapters are open to read here in chronological order, and {lockedCount} special {lockedCount === 1 ? 'memory is' : 'memories are'} kept sealed inside your private locked folder — making {totalCount} memories in total.
             </p>
           </div>
 
@@ -84,7 +94,7 @@ export function MemoriesSection({
             {(
               [
                 ['written', `Written (${counts.written})`],
-                ['all', `All ${counts.all}`],
+                ['all', `All Seen (${counts.all})`],
                 ['conversations', `Conversations (${counts.conversations})`],
                 ['open', `Open Slots (${counts.open})`]
               ] as Array<[FilterKey, string]>
@@ -105,7 +115,7 @@ export function MemoriesSection({
           </div>
 
           <p className="text-xs text-[#84726B] tabular-nums">
-            Showing {filtered.length} {filtered.length === 1 ? 'chapter' : 'chapters'}
+            Showing {filtered.length} open · {lockedCount} hidden · {totalCount} total
           </p>
         </div>
 
@@ -122,7 +132,7 @@ export function MemoriesSection({
               }}
               className="mt-3 text-sm font-medium text-[#A66A72] underline underline-offset-4"
             >
-              Show all 33 chapters
+              Show all {chapters.length} open chapters
             </button>
           </div>
         ) : (
@@ -187,7 +197,7 @@ export function MemoriesSection({
                     <p className="mt-2 line-clamp-3 text-[13.5px] leading-[1.68] text-[#66554F]">
                       {chapter.isFilled
                         ? chapter.story[0]
-                        : 'This open slot preserves space in our 33-chapter journey until you add its real date, photo, and story.'}
+                        : `This open slot preserves space in our ${totalCount}-memory journey until you add its real date, photo, and story.`}
                     </p>
 
                     <div className="mt-auto flex items-center justify-between pt-4 text-xs">
@@ -224,6 +234,68 @@ export function MemoriesSection({
                 </div>
               );
             })}
+
+            {/* Sealed keepsake card representing the 2 hidden memories inside the password folder */}
+            {showLockedCard && (
+              <div
+                onClick={onOpenPrivateFolder}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenPrivateFolder();
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                className="group flex h-full flex-col rounded-[22px] border border-[#D8CBDC] bg-[#F5EFF7] p-4 transition-all duration-300 text-left cursor-pointer hover:-translate-y-1 hover:border-[#A66A72] hover:shadow-[0_14px_34px_rgba(94,78,107,0.09)]"
+              >
+                <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#EFEBF4] via-[#FAF7FB] to-[#E6DFEE] p-6 text-center border border-[#DDD3E4]">
+                  <span aria-hidden="true" className="absolute top-3 left-3 h-4 w-4 border-t border-l border-[#C1B1CD]" />
+                  <span aria-hidden="true" className="absolute top-3 right-3 h-4 w-4 border-t border-r border-[#C1B1CD]" />
+                  <span aria-hidden="true" className="absolute bottom-3 left-3 h-4 w-4 border-b border-l border-[#C1B1CD]" />
+                  <span aria-hidden="true" className="absolute bottom-3 right-3 h-4 w-4 border-b border-r border-[#C1B1CD]" />
+
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDFBF8] text-[#6D5B7B] shadow-sm">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                  <p className="mt-3 font-serif text-xl italic text-[#4F405B]">
+                    {lockedCount} Protected {lockedCount === 1 ? 'Memory' : 'Memories'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#7B6B88]">
+                    Password required to view
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-1 flex-col px-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#7B6B88] tabular-nums">
+                    <span className="font-medium text-[#6D5B7B]">
+                      {lockedCount === 1
+                        ? `Ch. ${totalCount}`
+                        : `Ch. ${chapters.length + 1} & ${totalCount}`}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>Hidden in locked folder</span>
+                  </div>
+
+                  <h3 className="mt-1.5 font-serif text-[23px] font-medium leading-[1.2] text-[#2E2320] group-hover:text-[#6D5B7B] transition-colors">
+                    Private Keepsake Folder
+                  </h3>
+
+                  <p className="mt-2 text-[13.5px] leading-[1.68] text-[#66554F]">
+                    {lockedCount === 1
+                      ? `This final memory is kept safely out of sight inside the password-protected folder, completing all ${totalCount} memories for your ${totalCount}rd birthday.`
+                      : `These final ${lockedCount} memories are kept safely out of sight inside the password-protected folder, completing all ${totalCount} memories for your ${totalCount}rd birthday.`}
+                  </p>
+
+                  <div className="mt-auto flex items-center justify-between pt-4 text-xs">
+                    <span className="text-[#7B6B88] italic">Locked</span>
+                    <span className="font-medium text-[#5E4E6B] group-hover:text-[#A66A72] transition-colors">
+                      Go to folder
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -234,7 +306,7 @@ export function MemoriesSection({
               onClick={() => setFilter('all')}
               className="rounded-full border border-[#D9C7BC] bg-[#FDFBF8] px-6 py-2.5 text-sm text-[#4E3F39] hover:border-[#A66A72] hover:text-[#A66A72] transition-colors"
             >
-              Show all 33 chapter slots ({counts.open} waiting for stories)
+              Show all {chapters.length} open chapters ({counts.open} waiting for stories) · {lockedCount} hidden
             </button>
           </div>
         )}
