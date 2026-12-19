@@ -113,6 +113,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    // Do not persist untouched initial baseline over future bundled book-data.json
+    if (book.lastUpdated === INITIAL_BOOK_DATA.lastUpdated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(book));
     } catch {
@@ -229,23 +231,27 @@ export default function App() {
       try {
         const res = await fetch('./book-data.json', { cache: 'no-store' });
         if (!res.ok) return;
-        const ct = res.headers.get('content-type') || '';
-        if (!ct.includes('json')) return;
-        const parsed = (await res.json()) as BookData & {
+        const text = await res.text();
+        if (!text.trim().startsWith('{')) return;
+        const parsed = JSON.parse(text) as BookData & {
           embeddedMedia?: Record<string, { dataUrl: string; mimeType: string }>;
         };
         if (!active || !parsed || !Array.isArray(parsed.memories)) return;
 
-        // Only apply bundled file if visitor has no local copy or bundled copy is newer
+        // Only apply bundled file if visitor has no real local edits or bundled copy is newer
         const localRaw = window.localStorage.getItem(STORAGE_KEY);
         if (localRaw) {
           try {
             const localParsed = JSON.parse(localRaw) as BookData;
-            if (
+            const localHasPhotos = Array.isArray(localParsed?.memories) && localParsed.memories.some((m) => m.media?.length > 0);
+            const bundledHasPhotos = parsed.memories.some((m) => m.media?.length > 0);
+            const localIsNewer =
               localParsed?.lastUpdated &&
               parsed.lastUpdated &&
-              localParsed.lastUpdated >= parsed.lastUpdated
-            ) {
+              localParsed.lastUpdated !== INITIAL_BOOK_DATA.lastUpdated &&
+              localParsed.lastUpdated >= parsed.lastUpdated;
+            // If visitor already has newer real edits (and isn't just missing bundled photos from an old empty cache), keep local
+            if (localIsNewer && !(bundledHasPhotos && !localHasPhotos)) {
               return;
             }
           } catch {
@@ -266,7 +272,12 @@ export default function App() {
           }
         }
         const { embeddedMedia: _ignored, ...cleanBook } = parsed;
-        if (active) setBook(cleanBook);
+        if (active) {
+          setBook({
+            ...cleanBook,
+            lastUpdated: cleanBook.lastUpdated || new Date().toISOString()
+          });
+        }
       } catch {
         // No bundled book-data.json present; keep initial chapters
       }

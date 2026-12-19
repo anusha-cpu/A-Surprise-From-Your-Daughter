@@ -136,23 +136,32 @@ export function PrivateFolderSection({ onNotify }: PrivateFolderSectionProps) {
     };
   }, []);
 
-  // Auto-load bundled encrypted private-vault.json on live site if no local vault exists
+  // Auto-load bundled encrypted private-vault.json on live site when missing or newer
   useEffect(() => {
-    if (vault) return;
     let active = true;
     (async () => {
       try {
         const res = await fetch('./private-vault.json', { cache: 'no-store' });
         if (!res.ok) return;
-        const ct = res.headers.get('content-type') || '';
-        if (!ct.includes('json')) return;
-        const parsed = (await res.json()) as ExportedEncryptedBundle;
+        const text = await res.text();
+        if (!text.trim().startsWith('{')) return;
+        const parsed = JSON.parse(text) as ExportedEncryptedBundle;
         if (
           !active ||
           !parsed ||
           parsed.format !== 'journey-two-souls-encrypted-vault' ||
           !parsed.meta ||
           !Array.isArray(parsed.items)
+        ) {
+          return;
+        }
+        const existingLocal = loadVaultRecord();
+        if (
+          existingLocal &&
+          existingLocal.meta.updatedAt &&
+          parsed.meta.updatedAt &&
+          existingLocal.meta.updatedAt >= parsed.meta.updatedAt &&
+          !(parsed.items.length > 0 && existingLocal.items.length === 0)
         ) {
           return;
         }
@@ -189,7 +198,7 @@ export function PrivateFolderSection({ onNotify }: PrivateFolderSectionProps) {
     return () => {
       active = false;
     };
-  }, [vault]);
+  }, []);
 
   // Clean up modal preview URL
   useEffect(() => {

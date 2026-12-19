@@ -373,5 +373,5 @@ export const INITIAL_BOOK_DATA: BookData = {
     { pdfPage: '19', note: 'Cake-sharing memory', assignedMemoryId: 'mem-h' },
     { pdfPage: '28', note: 'Last day of 10th grade / library interaction', assignedMemoryId: 'mem-i' }
   ],
-  lastUpdated: new Date().toISOString()
+  lastUpdated: '2026-01-01T00:00:00.000Z'
 };
